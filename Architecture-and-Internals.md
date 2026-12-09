@@ -7,7 +7,8 @@ The image is supervised by **s6-overlay**. Startup is a dependency graph, not a 
 ```
 init-env        (oneshot)  parse/validate env, parse URL list
 init-sysctl     (oneshot)  IPv6 availability, forwarding sysctls      ← after init-env
-init-firewall   (oneshot)  install nft table + sets, gateway rules    ← after init-sysctl
+init-firewall   (oneshot)  choose the firewall backend, install the
+                           kill switch and the gateway rules          ← after init-sysctl
 init-routes     (oneshot)  NETWORK/NETWORK6 return routes             ← after init-firewall
 svc-openconnect (longrun)  resolve → update endpoint sets → connect   ← after init-routes
 ```
@@ -21,7 +22,7 @@ svc-openconnect (longrun)  resolve → update endpoint sets → connect   ← af
 | Path | Role |
 |---|---|
 | `/usr/local/bin/backend-functions` | env parsing, URL grammar, logging, shared helpers — sourced by everything |
-| `/usr/local/bin/firewall` | `install` / `bootstrap-dns` / `set-endpoints` / `post-connect` — all set changes are single-transaction (atomic). `install` also loads the control-connection MSS clamp (`inet vpn_mss`, see [[Security Model]]) and, when `TTL_SET` is set, the TTL/hop-limit rewrite on `tun0` (`inet vpn_ttl`, see [Gateway Mode#ttl-normalization](Gateway-Mode#ttl-normalization)) — fatal on a load failure, unlike the MSS clamp |
+| `/usr/local/bin/firewall` | `install` / `bootstrap-dns` / `set-endpoints` / `post-connect` — all set changes are single-transaction (atomic). `install` also loads the control-connection MSS clamp (`inet vpn_mss`, see [[Security Model]]) and, when `TTL_SET` is set, the TTL/hop-limit rewrite on `tun0` (`inet vpn_ttl`, see [Gateway Mode#ttl-normalization](Gateway-Mode#ttl-normalization)) — like the MSS clamp, a load failure is a warning, not fatal (an invalid `TTL_SET` is rejected earlier by `init-env`) |
 | `/usr/local/bin/gateway` | `setup` (forward/NAT/DNS-interception rules) and `dns-update` (re-point the redirect DNAT on reconnect) |
 | `/usr/local/bin/vpnc-script` | custom, container-aware vpnc-script (below) |
 | `/usr/local/bin/healthcheck` | Docker HEALTHCHECK probe — see [[Automatic Reconnection]] |
